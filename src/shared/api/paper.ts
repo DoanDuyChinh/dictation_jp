@@ -111,7 +111,7 @@ export function evaluateTranslation(body: { lesson_id: string; sentence_id: stri
 }
 
 /** "full" is the whole exam: the written part, then the listening part, each with the level's official time. */
-export type ExamScope = PaperPart | "all" | "listening" | "full";
+export type ExamScope = PaperPart | "language" | "all" | "listening" | "full";
 
 export type ScaleId = "language" | "reading" | "languageReading" | "listening";
 

@@ -15,7 +15,7 @@ import { saveAnswer } from "../../shared/storage/paperProgressStore";
 import { Icon } from "../../shared/ui/Icon";
 import { PassageView } from "./PassageView";
 import { underlinesOf } from "./underline";
-import { mondaiLabel, mondaiNo, scopeTitle, splitTarget } from "./paperLabels";
+import { inWrittenScope, mondaiLabel, mondaiNo, scopeTitle, splitTarget } from "./paperLabels";
 
 type Props = {
   lessonId: string;
@@ -33,7 +33,7 @@ export function ExamRunner({ lessonId, paper, session, onChange }: Props) {
   const items = useMemo(
     () =>
       paper.items
-        .filter((i) => session.scope === "all" || session.scope === "full" || i.part === session.scope)
+        .filter((i) => inWrittenScope(session.scope, i.part))
         .sort((a, b) => a.no - b.no),
     [paper, session.scope],
   );

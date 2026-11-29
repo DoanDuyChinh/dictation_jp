@@ -147,10 +147,18 @@ export function segmentSentence<T extends { ja: string }>(
 
 import type { ExamScope, JlptScore } from "../../shared/api/paper";
 
+/** Whether a written question belongs to the chosen exam scope. */
+export function inWrittenScope(scope: ExamScope, part: PaperPart): boolean {
+  if (scope === "all" || scope === "full") return true;
+  if (scope === "language") return part === "vocab" || part === "grammar";
+  return part === scope;
+}
+
 /** Display name of the part (or the whole written part) an exam sitting covers. */
 export function scopeTitle(scope: ExamScope, t: (key: never) => string): string {
   if (scope === "listening") return t("exam.scope.listening" as never);
   if (scope === "full") return t("exam.scope.full" as never);
+  if (scope === "language") return t("exam.scope.language" as never);
   return scope === "all" ? t("exam.scope.all" as never) : t(`paper.title.${scope}` as never);
 }
 

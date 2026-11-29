@@ -56,7 +56,8 @@ export function ExamSetup({ lessonId, paper, listeningCount, lessonLabel, initia
     initialScope && available(initialScope) ? initialScope : hasFull ? "full" : paper ? "all" : "listening",
   );
   const [allowReplay, setAllowReplay] = useState(false);
-  const initial = lastMinutes();
+  const initial =
+    initialScope && available(initialScope) ? suggestedMinutes(level, initialScope, paper?.counts) : lastMinutes();
   const [preset, setPreset] = useState<number | null>(isPreset(initial) ? initial : null);
   const [custom, setCustom] = useState(isPreset(initial) ? "" : String(initial));
 
@@ -74,7 +75,9 @@ export function ExamSetup({ lessonId, paper, listeningCount, lessonLabel, initia
           ? paper.items.length
           : scope === "full"
             ? paper.items.length + listeningCount
-            : paper.counts[scope];
+            : scope === "language"
+              ? paper.counts.vocab + paper.counts.grammar
+              : paper.counts[scope];
   const running = getExam(lessonId);
   const unfinished = running && !running.submittedAt;
   const examHref = `/lessons/${encodeURIComponent(lessonId)}/paper/exam`;
@@ -99,6 +102,7 @@ export function ExamSetup({ lessonId, paper, listeningCount, lessonLabel, initia
     ...(paper
       ? [
           { id: "all" as ExamScope, kanji: "全", n: paper.items.length },
+          { id: "language" as ExamScope, kanji: "言", n: paper.counts.vocab + paper.counts.grammar },
           ...PARTS.map((p) => ({ id: p as ExamScope, kanji: PART_KANJI[p], n: paper.counts[p] })),
         ]
       : []),
@@ -142,7 +146,11 @@ export function ExamSetup({ lessonId, paper, listeningCount, lessonLabel, initia
                   className={`exam-scope${scope === s.id ? " is-on" : ""}`}
                   onClick={() => pickScope(s.id)}
                 >
-                  <span className="exam-scope__kanji" data-tone={s.id === "all" ? undefined : s.id} aria-hidden="true">
+                  <span
+                    className="exam-scope__kanji"
+                    data-tone={s.id === "all" || s.id === "full" ? undefined : s.id}
+                    aria-hidden="true"
+                  >
                     {s.kanji}
                   </span>
                   <span className="exam-scope__text">

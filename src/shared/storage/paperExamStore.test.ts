@@ -69,6 +69,8 @@ describe("official time per level", () => {
     expect(suggestedMinutes("N4", "listening")).toBe(35);
     expect(suggestedMinutes("N3", "full")).toBe(140);
     expect(suggestedMinutes("N2", "full")).toBe(155);
+    expect(suggestedMinutes("N2", "language")).toBe(40);
+    expect(suggestedMinutes("N1", "language")).toBe(40);
   });
 
   it("splits the written time over the parts by their size, in steps of 5, and the parts add up to about the block", () => {

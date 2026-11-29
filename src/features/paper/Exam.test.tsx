@@ -118,9 +118,18 @@ describe("ExamSetup", () => {
 
   it("limits the sitting to the chosen part", () => {
     renderCard();
-    fireEvent.click(screen.getByRole("radio", { name: /^Từ vựng(?! -)/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /^Từ vựng・Chữ Hán(?! \+)/ }));
     fireEvent.click(screen.getByRole("button", { name: /Bắt đầu thi/ }));
     expect(getExam("l")?.scope).toBe("vocab");
+  });
+
+  it("offers Vocabulary & Kanji + Grammar with a 40-minute default", () => {
+    renderCard();
+    fireEvent.click(screen.getByRole("radio", { name: /^25/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /^Từ vựng・Chữ Hán \+ Ngữ pháp/ }));
+    expect(screen.getByRole("radio", { name: /^40/ }).getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: /Bắt đầu thi/ }));
+    expect(getExam("l")).toMatchObject({ scope: "language", minutes: 40 });
   });
 
   it("suggests the usual time for the whole written part and for each part when it is picked", () => {
@@ -131,7 +140,7 @@ describe("ExamSetup", () => {
     // A lesson of no known level is timed as N2: 105 minutes for the written block.
     pick(/^Từ vựng - Ngữ pháp/);
     expect((screen.getByPlaceholderText("Số phút") as HTMLInputElement).value).toBe("105");
-    pick(/^Từ vựng(?! -)/);
+    pick(/^Từ vựng・Chữ Hán(?! \+)/);
     const vocab = suggestedMinutes(undefined, "vocab", paper.counts);
     expect(vocab).toBeGreaterThan(0);
     start();
@@ -160,6 +169,30 @@ describe("ExamRunner", () => {
     expect(screen.queryByText(/Đáp án$/)).toBeNull();
     expect(submit).not.toHaveBeenCalled();
     expect(getExam("l")?.answers).toEqual({ "l-v-q1": "1" });
+  });
+
+  it("includes vocabulary and grammar questions (and skips reading) when scope is language", () => {
+    const mixed: PaperPractice = {
+      ...paper,
+      counts: { vocab: 1, grammar: 1, reading: 1 },
+      items: [
+        item(1),
+        { ...item(2), id: "l-g-q2", part: "grammar", mondai: 7 },
+        { ...item(3), id: "l-r-q3", part: "reading", mondai: 10 },
+      ],
+    };
+    const session = startExam("l", "language", 40);
+    render(
+      <MemoryRouter>
+        <UiLanguageProvider>
+          <ExamRunner lessonId="l" paper={mixed} session={session} onChange={() => undefined} />
+        </UiLanguageProvider>
+      </MemoryRouter>,
+    );
+    expect(screen.getByText("Từ vựng・Chữ Hán + Ngữ pháp")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Câu 1" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Câu 2" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Câu 3" })).toBeNull();
   });
 
   it("submits the picked answers and records them as progress", async () => {

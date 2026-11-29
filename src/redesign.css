@@ -15,6 +15,7 @@
 
 /* ---- Part colours: one hue per part of the exam ---- */
 [data-tone="listening"] { --tone: var(--tone-listening); --tone-soft: var(--tone-listening-soft); }
+[data-tone="language"] { --tone: var(--tone-dictation); --tone-soft: var(--tone-dictation-soft); }
 [data-tone="vocab"] { --tone: var(--tone-vocab); --tone-soft: var(--tone-vocab-soft); }
 [data-tone="grammar"] { --tone: var(--tone-grammar); --tone-soft: var(--tone-grammar-soft); }
 [data-tone="reading"] { --tone: var(--tone-reading); --tone-soft: var(--tone-reading-soft); }

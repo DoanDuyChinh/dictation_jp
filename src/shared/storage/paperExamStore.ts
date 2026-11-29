@@ -53,6 +53,7 @@ export function suggestedMinutes(
   if (scope === "listening") return listening;
   if (scope === "all") return written;
   if (scope === "full") return written + listening;
+  if (scope === "language") return DEFAULT_MINUTES;
   const weight = (p: keyof typeof PART_WEIGHT) => (counts[p] ?? TYPICAL_COUNTS[p]) * PART_WEIGHT[p];
   const total = weight("vocab") + weight("grammar") + weight("reading");
   const share = total > 0 ? weight(scope) / total : 1 / 3;

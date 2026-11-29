@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isPaperPart, levelOfLesson, mondaiLabel, mondaiNo, segmentSentence, splitTarget } from "./paperLabels";
+import { inWrittenScope, isPaperPart, levelOfLesson, mondaiLabel, mondaiNo, segmentSentence, splitTarget } from "./paperLabels";
 
 describe("splitTarget", () => {
   it("marks the asked-about word of a stem", () => {
@@ -33,6 +33,9 @@ describe("labels", () => {
   it("knows the three parts and labels each 問題", () => {
     expect(isPaperPart("reading")).toBe(true);
     expect(isPaperPart("listening")).toBe(false);
+    expect(inWrittenScope("language", "vocab")).toBe(true);
+    expect(inWrittenScope("language", "grammar")).toBe(true);
+    expect(inWrittenScope("language", "reading")).toBe(false);
     expect(mondaiLabel(8, "vi")).toContain("★");
     expect(mondaiLabel(99, "vi")).toBe("問題99");
   });
