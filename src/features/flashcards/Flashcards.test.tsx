@@ -1,4 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { UiLanguageProvider } from "../../shared/i18n/UiLanguageContext";
@@ -253,8 +255,9 @@ describe("LearnMode", () => {
     const cards = seed([["犬", "chó"]]);
     render(wrap(<LearnMode deckId="deck1" cards={cards} direction="definition" />));
     fireEvent.click(screen.getByRole("button", { name: "Bắt đầu" }));
-    expect(screen.getByText("chó")).toBeTruthy();
-    expect(screen.queryByText("犬")).toBeNull();
+    const front = within(document.querySelector<HTMLElement>(".fc-flash__side--front")!);
+    expect(front.getByText("chó")).toBeTruthy();
+    expect(front.queryByText("犬")).toBeNull();
   });
 
   it("answers from the keyboard", () => {
@@ -348,21 +351,26 @@ describe("LearnMode flip and auto-flip", () => {
   };
   beforeEach(() => vi.useFakeTimers());
 
-  it("turns the card with a 3D flip: the question side stays, the answer side is drawn only once it is turned", async () => {
+  it("turns the card with a 3D flip, with both faces laid out from the start so the card never changes height when it turns", async () => {
     begin();
     const card = document.querySelector(".fc-flash")!;
     expect(card.className).not.toContain("is-back");
-    expect(document.querySelector(".fc-flash__side--back")).toBeNull();
+    // the answer face is already in the layout (that is what keeps the height steady) but is hidden from sight and from screen readers
+    expect(document.querySelector(".fc-flash__side--back")!.getAttribute("aria-hidden")).toBe("true");
+    expect(document.querySelector(".fc-flash__side--front")!.getAttribute("aria-hidden")).toBe("false");
     fireEvent.click(screen.getByRole("button", { name: "Lật thẻ" }));
     expect(card.className).toContain("is-back");
     expect(document.querySelector(".fc-flash__side--front")!.getAttribute("aria-hidden")).toBe("true");
     expect(document.querySelector(".fc-flash__side--back")!.getAttribute("aria-hidden")).toBe("false");
-    // turning back keeps the answer drawn until the turn is over, then drops it
     fireEvent.click(screen.getByRole("button", { name: "Lật thẻ" }));
     expect(card.className).not.toContain("is-back");
-    expect(document.querySelector(".fc-flash__side--back")).toBeTruthy();
-    await act(async () => void vi.advanceTimersByTime(700));
-    expect(document.querySelector(".fc-flash__side--back")).toBeNull();
+    expect(document.querySelector(".fc-flash__side--back")!.getAttribute("aria-hidden")).toBe("true");
+  });
+
+  it("styles the answer face so it takes up room but cannot be seen until the card is turned", () => {
+    const css = readFileSync(resolve(__dirname, "../../flashcards.css"), "utf8");
+    expect(css).toMatch(/\.fc-flash__side--back\s*\{[^}]*visibility:\s*hidden/);
+    expect(css).toMatch(/\.fc-flash\.is-back \.fc-flash__side--back\s*\{[^}]*visibility:\s*visible/);
   });
 
   it("does not turn by itself unless asked, and the choice is remembered", async () => {
@@ -579,9 +587,9 @@ describe("LearnMode swipe", () => {
     const el = start();
     drag(el, 100, 130);
     fireEvent.click(screen.getByRole("button", { name: "Lật thẻ" }));
-    expect(screen.queryByText("chó")).toBeNull();
+    expect(document.querySelector(".fc-flash.is-back")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Lật thẻ" }));
-    expect(screen.getByText("chó")).toBeTruthy();
+    expect(document.querySelector(".fc-flash.is-back")).toBeTruthy();
   });
 });
 
@@ -1522,8 +1530,9 @@ describe("readings next to the meaning", () => {
   it("the study card hides the reading on the kanji question and shows it with the meaning", () => {
     render(wrap(<LearnMode deckId="deck1" cards={withReading()} direction="term" />));
     fireEvent.click(screen.getByRole("button", { name: "Bắt đầu" }));
-    expect(screen.getByText("購入")).toBeTruthy();
-    expect(screen.queryByText("こうにゅう")).toBeNull();
+    const front = within(document.querySelector<HTMLElement>(".fc-flash__side--front")!);
+    expect(front.getByText("購入")).toBeTruthy();
+    expect(front.queryByText("こうにゅう")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Lật thẻ" }));
     expect(document.querySelector(".fc-flash__side--back .fc-side__text")!.textContent).toBe("こうにゅう: mua; mua sắm");
   });
@@ -1637,9 +1646,9 @@ describe("Sino-Vietnamese reading on cards", () => {
   it("the study card shows it on the answer side and respects the option", () => {
     render(wrap(<LearnMode deckId="deck1" cards={withHv()} direction="term" />));
     fireEvent.click(screen.getByRole("button", { name: "Bắt đầu" }));
-    expect(document.querySelector(".fc-side__trail")).toBeNull();
+    expect(document.querySelector(".fc-flash__side--front .fc-side__trail")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Lật thẻ" }));
-    expect(document.querySelector(".fc-flash .fc-side__trail")?.textContent).toBe("CẤU NHẬP");
+    expect(document.querySelector(".fc-flash__side--back .fc-side__trail")?.textContent).toBe("CẤU NHẬP");
   });
 
   it("does not show it when the option is off", () => {

@@ -25,7 +25,6 @@ const SWIPE_MAX = 120;
 const TAP_SLOP = 8;
 const LEAVE_MS = 220;
 /** The back face stays drawn this long after turning to the front, so the turn can finish. */
-const TURN_MS = 600;
 
 /** Flip-through study: see one side, think, flip, then say whether you knew it. Answers move cards between boxes. */
 export function LearnMode({ deckId, cards, direction }: Props) {
@@ -49,7 +48,6 @@ export function LearnMode({ deckId, cards, direction }: Props) {
   const [given, setGiven] = useState<Given[]>([]);
   const [showResumed, setShowResumed] = useState(resumed !== null);
   const [auto, setAutoState] = useState<AutoFlip>(loadAutoFlip);
-  const [linger, setLinger] = useState<string | null>(null);
   const setAuto = (next: AutoFlip) => {
     saveAutoFlip(next);
     setAutoState(next);
@@ -150,17 +148,6 @@ export function LearnMode({ deckId, cards, direction }: Props) {
     const id = setTimeout(() => setFlipped(true), auto.seconds * 1000);
     return () => clearTimeout(id);
   }, [item, flipped, dragging, leaving, auto.on, auto.seconds, index]);
-
-  // keep the back face drawn while the card turns back to the front
-  const currentId = item?.card.id ?? null;
-  useEffect(() => {
-    if (flipped) {
-      setLinger(currentId);
-      return;
-    }
-    const id = setTimeout(() => setLinger(null), TURN_MS);
-    return () => clearTimeout(id);
-  }, [flipped, currentId]);
 
   const threshold = () => Math.min(SWIPE_MAX, Math.max(SWIPE_MIN, (dragRef.current?.offsetWidth ?? 0) * 0.28));
 
@@ -365,12 +352,11 @@ export function LearnMode({ deckId, cards, direction }: Props) {
                 <SideView side={prompt} big speak={false} />
                 <span className="fc-flash__hint">{ft("learn.flipHint")}</span>
               </span>
-              {(flipped || linger === item!.card.id) && (
-                <span className="fc-flash__side fc-flash__side--back" aria-hidden={!flipped}>
-                  <span className="fc-flash__label">{ft("learn.back")}</span>
-                  <SideView side={back} big speak={false} />
-                </span>
-              )}
+              {/* always laid out, so the card is as tall as the taller face from the start and does not grow when it turns; it is only unhidden while turned */}
+              <span className="fc-flash__side fc-flash__side--back" aria-hidden={!flipped}>
+                <span className="fc-flash__label">{ft("learn.back")}</span>
+                <SideView side={back} big speak={false} />
+              </span>
             </span>
           </button>
           {shown.lang === "ja" && <SpeakButton className="fc-flash__speak" text={shown.reading || shown.text} />}

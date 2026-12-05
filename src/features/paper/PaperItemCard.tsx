@@ -9,7 +9,7 @@ import type { TranslationKey } from "../../shared/i18n/translations";
 import type { PaperAnswer } from "../../shared/storage/paperProgressStore";
 import { Icon } from "../../shared/ui/Icon";
 import { LookupLayer } from "../dictionary/LookupLayer";
-import { splitTarget } from "./paperLabels";
+import { StemText } from "./StemText";
 
 type Props = {
   lessonId: string;
@@ -92,7 +92,6 @@ export function PaperItemCard({ lessonId, item, saved, onAnswered, onRestored, o
     onRetry(item);
   }
 
-  const stem = splitTarget(item.stem.ja, item.stem.target);
   const answered = result !== null;
   const reveal = (id: string) => result?.choices.find((c) => c.id === id);
   const summary = result?.summary_vi.trim();
@@ -113,9 +112,7 @@ export function PaperItemCard({ lessonId, item, saved, onAnswered, onRestored, o
         )}
       </header>
       <LookupLayer className="paper-card__body">
-        <p className="paper-stem jp" lang="ja">
-          {stem.map((p, i) => (p.mark ? <u key={i}>{p.text}</u> : <span key={i}>{p.text}</span>))}
-        </p>
+        <StemText ja={item.stem.ja} target={item.stem.target} />
         {answered && result.stem_vi && (
           <p className="paper-stem-vi" data-nolookup>
             <span className="paper-trans-label">{t("paper.translation")}</span>

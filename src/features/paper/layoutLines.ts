@@ -1,12 +1,14 @@
 /**
  * A notice, letter or e-mail is stored as a block of text with its own line breaks and indents. On a narrow screen a long
  * line must wrap rather than make the page scroll sideways, so the block is cut into runs:
- *  - tables (lines drawn with + | ┌ │ ..., or whose columns are lined up with runs of spaces) stay as they are and scroll;
+ *  - tables drawn with + | ┌ │ ... become real tables (see gridTable.ts); columns lined up only with runs of spaces stay as text and scroll;
  *  - a framed box (┌ ... └ with ｜ down the side) becomes a bordered box whose lines wrap;
  *  - every other line becomes a paragraph that wraps, with the sentences that the print width cut in two put back together.
  */
+import { isTableLine, parseGridTable, type GridTable } from "./gridTable";
+
 export type LayoutLine = { text: string; indent: number; end: boolean };
-export type LayoutRun = { kind: "grid"; text: string } | { kind: "lines"; framed: boolean; lines: LayoutLine[] };
+export type LayoutRun = { kind: "grid"; text: string } | { kind: "table"; table: GridTable } | { kind: "lines"; framed: boolean; lines: LayoutLine[] };
 
 const BARS = "+|┌┐└┘├┤┬┴┼│─━｜＋";
 const GRID_LINE = new RegExp(`^[\\s\\u3000]*[${BARS}]`);
@@ -63,9 +65,49 @@ function mendBreaks(lines: LayoutLine[], printWidth: number): LayoutLine[] {
   return out;
 }
 
+/** Inner lines of a box that make it a table of several cells rather than one framed block of text. */
+const FRAME_TABLE = /[┬┳├┣┼╋]/;
+
+/** A block of drawn lines: each run of table lines becomes a table, anything else stays as text. */
+function tablesOf(text: string): LayoutRun[] {
+  const out: LayoutRun[] = [];
+  let block: string[] = [];
+  let kind: "table" | "grid" | null = null;
+  const flush = () => {
+    if (block.length === 0) return;
+    const table = kind === "table" ? parseGridTable(block) : null;
+    if (table) out.push({ kind: "table", table });
+    else {
+      const last = out[out.length - 1];
+      const joined = block.join("\n");
+      if (last?.kind === "grid") last.text += `\n${joined}`;
+      else out.push({ kind: "grid", text: joined });
+    }
+    block = [];
+  };
+  for (const line of text.split("\n")) {
+    const k = isTableLine(line) ? "table" : "grid";
+    if (k !== kind) flush();
+    kind = k;
+    block.push(line);
+  }
+  flush();
+  return out;
+}
+
 export function splitLayout(layout: string): LayoutRun[] {
   const runs: LayoutRun[] = [];
   let frame: LayoutLine[] | null = null;
+  let frameRaw: string[] = [];
+  const pushGrid = (text: string) => {
+    const last = runs[runs.length - 1];
+    if (last?.kind === "grid") last.text += `\n${text}`;
+    else runs.push({ kind: "grid", text });
+  };
+  const closeFrame = (lines: LayoutLine[]) => {
+    if (frameRaw.some((l) => FRAME_TABLE.test(l))) pushGrid(frameRaw.join("\n"));
+    else runs.push({ kind: "lines", framed: true, lines });
+  };
   const pushLine = (item: LayoutLine) => {
     const last = runs[runs.length - 1];
     if (last?.kind === "lines" && !last.framed) last.lines.push(item);
@@ -73,29 +115,29 @@ export function splitLayout(layout: string): LayoutRun[] {
   };
   for (const line of layout.split("\n")) {
     if (frame) {
+      frameRaw.push(line);
       if (FRAME_BOTTOM.test(line)) {
-        runs.push({ kind: "lines", framed: true, lines: frame });
+        closeFrame(frame);
         frame = null;
       } else frame.push(toLine(line.replace(FRAME_SIDE, "")));
       continue;
     }
     if (FRAME_TOP.test(line)) {
       frame = [];
+      frameRaw = [line];
       continue;
     }
     if (isGrid(line)) {
-      const last = runs[runs.length - 1];
-      if (last?.kind === "grid") last.text += `\n${line}`;
-      else runs.push({ kind: "grid", text: line });
+      pushGrid(line);
       continue;
     }
     pushLine(toLine(line));
   }
-  if (frame) runs.push({ kind: "lines", framed: true, lines: frame });
+  if (frame) closeFrame(frame);
   // a line the width cut off never finishes a sentence, and none is longer than the width: the longest such line is the width
   const printWidth = Math.max(
     0,
     ...runs.flatMap((r) => (r.kind === "lines" ? r.lines.filter((l) => !l.end && l.text && !SENTENCE_END.test(l.text) && !DATA_END.test(l.text)).map((l) => widthOf(l.text)) : [])),
   );
-  return runs.map((r) => (r.kind === "lines" ? { ...r, lines: mendBreaks(r.lines, printWidth) } : r));
+  return runs.flatMap((r): LayoutRun[] => (r.kind === "grid" ? tablesOf(r.text) : r.kind === "lines" ? [{ ...r, lines: mendBreaks(r.lines, printWidth) }] : [r]));
 }

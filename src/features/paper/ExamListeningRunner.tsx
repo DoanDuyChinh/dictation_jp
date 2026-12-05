@@ -22,6 +22,7 @@ import { Zoomable } from "../../shared/ui/Zoomable";
 import { ChoiceCards } from "../listening/ChoiceCards";
 import { ImageChoiceGrid } from "../listening/ImageChoiceGrid";
 import { flattenUnits, resolveListeningUi, sectionNo, type ListeningUnit } from "../listening/listeningUnits";
+import { answerWindowMs, hasChoiceReading, planQuestion } from "./examListeningFlow";
 
 type Props = {
   lessonId: string;
@@ -53,6 +54,11 @@ export function ExamListeningRunner({ lessonId, practice, session, onChange }: P
   const submittedOnce = useRef(false);
   /** The unit whose audio was just asked to play: it counts as heard once the engine reports "playing". */
   const armed = useRef<string | null>(null);
+  /** The run of the question on screen; a new token drops whatever the old run was playing or waiting for. */
+  const flow = useRef<{ token: number; timer: number | null; wake: ((ok: boolean) => void) | null }>({ token: 0, timer: null, wake: null });
+  const sessionRef = useRef(session);
+  /** Set while the exam waits on purpose: to read the choices, to answer, or after the last question. */
+  const [phase, setPhase] = useState<{ kind: "reading" | "answering" | "finished"; from: number; until: number } | null>(null);
   const audio = useAudioEngine();
 
   const current = units[index];
@@ -71,19 +77,104 @@ export function ExamListeningRunner({ lessonId, practice, session, onChange }: P
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [practice.audio_url]);
 
+  sessionRef.current = session;
+
+  /** Stops the run of the question on screen: whatever it is playing or waiting for is dropped. */
+  const cancelFlow = useCallback(() => {
+    flow.current.token += 1;
+    if (flow.current.timer !== null) window.clearTimeout(flow.current.timer);
+    flow.current.timer = null;
+    const wake = flow.current.wake;
+    flow.current.wake = null;
+    wake?.(false);
+    setPhase(null);
+  }, []);
+
+  /** Resolves true when `ms` has passed, false when the run was cancelled meanwhile. */
+  const wait = useCallback(
+    (ms: number) =>
+      new Promise<boolean>((resolve) => {
+        flow.current.wake = resolve;
+        flow.current.timer = window.setTimeout(() => {
+          flow.current.timer = null;
+          flow.current.wake = null;
+          resolve(true);
+        }, ms);
+      }),
+    [],
+  );
+
+  /** Plays one stretch of the recording; resolves true when it played to its end, false when it was cut short. */
+  const playRange = useCallback(
+    (range: { startMs: number; endMs: number }) =>
+      new Promise<boolean>((resolve) => {
+        const engine = audio.engine;
+        let unsub: () => void = () => {};
+        let settled = false;
+        const finish = (ok: boolean) => {
+          if (settled) return;
+          settled = true;
+          unsub();
+          if (flow.current.wake === finish) flow.current.wake = null;
+          resolve(ok);
+        };
+        unsub =
+          engine?.subscribe((e) => {
+            if (e.type === "segmentend") finish(true);
+            else if (e.type === "error") finish(false);
+          }) ?? (() => {});
+        flow.current.wake = finish;
+        const started = audio.playSegment(range);
+        // no engine to report the end: nothing to wait for
+        if (!engine) finish(false);
+        started.catch(() => finish(false));
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [audio.engine, audio.playSegment],
+  );
+
+  /**
+   * Runs a question: its audio (with the silent time to read the choices of an N2 問題2), then the time to answer.
+   * When `advance` is set the exam then moves to the next question that has not been heard, as the recording would.
+   */
   const start = useCallback(
-    (unit: ListeningUnit) => {
+    (unit: ListeningUnit, advance = false) => {
       const q = unit.parts[0]?.question;
       if (!q) return;
+      cancelFlow();
+      const token = flow.current.token;
       armed.current = unit.unitId;
       setAudioError(false);
-      void audio.playSegment({ startMs: q.audio.start_ms, endMs: q.audio.end_ms }).catch(() => {
+      const steps = planQuestion(q, hasChoiceReading(practice.source, unit.section.order));
+      const at = units.indexOf(unit);
+      void (async () => {
+        for (const step of steps) {
+          if (token !== flow.current.token) return;
+          if (step.kind === "read") {
+            setPhase({ kind: "reading", from: Date.now(), until: Date.now() + step.ms });
+            if (!(await wait(step.ms)) || token !== flow.current.token) return;
+            setPhase(null);
+          } else if (!(await playRange({ startMs: step.startMs, endMs: step.endMs })) || token !== flow.current.token) return;
+        }
+        if (!advance || token !== flow.current.token) return;
+        const nextAt = units.findIndex((u, i) => i > at && !sessionRef.current.played?.[u.unitId]);
+        if (nextAt < 0) {
+          setPhase({ kind: "finished", from: Date.now(), until: Date.now() });
+          return;
+        }
+        const ms = answerWindowMs(q, units[nextAt]!.parts[0]?.question);
+        setPhase({ kind: "answering", from: Date.now(), until: Date.now() + ms });
+        if (!(await wait(ms)) || token !== flow.current.token) return;
+        setPhase(null);
+        go(nextAt);
+      })().catch(() => {
+        if (token !== flow.current.token) return;
         armed.current = null;
         setAudioError(true);
       });
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [audio.playSegment],
+    [cancelFlow, playRange, wait, units, practice.source],
   );
 
   // Opening a question plays its audio the first time; later visits stay silent.
@@ -91,12 +182,15 @@ export function ExamListeningRunner({ lessonId, practice, session, onChange }: P
     if (!current) return;
     if (session.played?.[current.unitId]) {
       armed.current = null;
+      cancelFlow();
       audio.pause();
       return;
     }
-    start(current);
+    start(current, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [current?.unitId]);
+
+  useEffect(() => cancelFlow, [cancelFlow]);
 
   // A unit counts as heard once its audio really started, so a blocked autoplay can be started by hand.
   useEffect(() => {
@@ -212,6 +306,21 @@ export function ExamListeningRunner({ lessonId, practice, session, onChange }: P
   const pct = range ? Math.round((Math.min(Math.max(clockMs - range.startMs, 0), span) / span) * 100) : 0;
   const canReplay = !!session.allowReplay && !playing;
   const canStartByHand = !played || audioError;
+  const secondsLeft = phase ? Math.max(0, Math.ceil((phase.until - now) / 1000)) : 0;
+  const waitingPct = phase && phase.until > phase.from ? Math.round((Math.min(Math.max(now - phase.from, 0), phase.until - phase.from) / (phase.until - phase.from)) * 100) : 100;
+  const status = playing
+    ? t("exam.listen.playing")
+    : phase?.kind === "reading"
+      ? `${t("exam.listen.reading")} · ${secondsLeft}s`
+      : phase?.kind === "answering"
+        ? `${t("exam.listen.answering")} · ${secondsLeft}s`
+        : phase?.kind === "finished"
+          ? t("exam.listen.finished")
+          : audioError
+            ? t("exam.listen.audioError")
+            : played
+              ? t("exam.listen.played")
+              : t("exam.listen.start");
 
   const card = (
     <article className="paper-card exam-card exam-listen" id={`q-${current.unitId}`}>
@@ -240,16 +349,14 @@ export function ExamListeningRunner({ lessonId, practice, session, onChange }: P
           <Icon name="headphones" size={22} />
         </span>
         <div className="exam-audio__body">
-          <strong>
-            {playing ? t("exam.listen.playing") : audioError ? t("exam.listen.audioError") : played ? t("exam.listen.played") : t("exam.listen.start")}
-          </strong>
+          <strong>{status}</strong>
           <div className="exam-audio__bar" role="presentation">
-            <span style={{ width: `${playing || played ? pct : 0}%` }} />
+            <span style={{ width: `${phase && !playing ? waitingPct : playing || played ? pct : 0}%` }} />
           </div>
           <small>{session.allowReplay ? "" : t("exam.listen.once")}</small>
         </div>
         {canStartByHand && !playing && (
-          <button type="button" className="paper-outline" onClick={() => start(current)}>
+          <button type="button" className="paper-outline" onClick={() => start(current, !played)}>
             {t("exam.listen.start")}
           </button>
         )}
