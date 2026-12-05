@@ -200,13 +200,15 @@ export function DialoguePanel({
   }, [nowMs, segments]);
 
   useEffect(() => {
-    if (activeSegmentIndex >= 0 && isPlaying && activeLineRef.current) {
-      if (typeof activeLineRef.current.scrollIntoView === "function") {
-        activeLineRef.current.scrollIntoView({
-          behavior: "smooth",
-          block: "nearest",
-        });
-      }
+    const line = activeLineRef.current;
+    if (activeSegmentIndex >= 0 && isPlaying && line && typeof line.scrollIntoView === "function") {
+      // Keep the line being read at the top, right under the audio bar that stays on screen while the page scrolls,
+      // instead of waiting until it falls off the bottom.
+      const bar = line.closest(".dialogue")?.querySelector<HTMLElement>(".dialogue__player-wrap") ?? null;
+      const gap = 12;
+      const below = bar ? (parseFloat(getComputedStyle(bar).top) || 0) + bar.offsetHeight + gap : 80;
+      line.style.scrollMarginTop = `${below}px`;
+      line.scrollIntoView({ behavior: "smooth", block: "start" });
     }
   }, [activeSegmentIndex, isPlaying]);
 
