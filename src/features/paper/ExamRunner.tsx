@@ -15,7 +15,8 @@ import { saveAnswer } from "../../shared/storage/paperProgressStore";
 import { Icon } from "../../shared/ui/Icon";
 import { PassageView } from "./PassageView";
 import { underlinesOf } from "./underline";
-import { inWrittenScope, mondaiLabel, mondaiNo, scopeTitle, splitTarget } from "./paperLabels";
+import { inWrittenScope, mondaiLabel, mondaiNo, scopeTitle } from "./paperLabels";
+import { StemText } from "./StemText";
 
 type Props = {
   lessonId: string;
@@ -127,7 +128,6 @@ export function ExamRunner({ lessonId, paper, session, onChange }: Props) {
   if (!item) return null;
 
   const tone = remaining <= DANGER_MS ? " is-danger" : remaining <= WARN_MS ? " is-warn" : "";
-  const stem = splitTarget(item.stem.ja, item.stem.target);
   const picked = session.answers[item.id];
   const groups = [...new Set(items.map((i) => i.mondai))];
   const announce = remaining <= DANGER_MS ? t("exam.warn1") : remaining <= WARN_MS ? t("exam.warn5") : "";
@@ -146,9 +146,7 @@ export function ExamRunner({ lessonId, paper, session, onChange }: Props) {
           {session.flagged[item.id] ? t("exam.flagged") : t("exam.flag")}
         </button>
       </header>
-      <p className="paper-stem jp" lang="ja">
-        {stem.map((p, i) => (p.mark ? <u key={i}>{p.text}</u> : <span key={i}>{p.text}</span>))}
-      </p>
+      <StemText ja={item.stem.ja} target={item.stem.target} />
       <div className="paper-choices" role="radiogroup" aria-label={`${t("paper.question")} ${item.no}`}>
         {item.choices.map((c) => (
           <div

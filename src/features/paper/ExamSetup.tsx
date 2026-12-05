@@ -112,7 +112,7 @@ export function ExamSetup({ lessonId, paper, listeningCount, lessonLabel, initia
   const rules = full
     ? (["exam.rule1", "exam.full.rule1", "exam.full.rule2", "exam.full.rule3"] as const)
     : listening
-      ? (["exam.listen.rule1", "exam.listen.rule2", "exam.listen.rule3"] as const)
+      ? (["exam.listen.rule1", "exam.listen.rule2", "exam.listen.rule3", "exam.listen.rule4"] as const)
       : (["exam.rule1", "exam.rule2", "exam.rule3"] as const);
 
   return (

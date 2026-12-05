@@ -277,6 +277,19 @@
 .paper-layout__line:empty { min-height: 1.7em; }
 .paper-layout__line.is-end { text-align: right; }
 .paper-layout__grid { margin: 6px 0; padding: 0; overflow-x: auto; font: inherit; line-height: 1.5; white-space: pre; }
+/* a table stored as drawn text, drawn as a real one: the cells wrap, only a very wide table scrolls inside its own box */
+.paper-gridtable { margin: 8px 0; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.paper-gridtable table { border-collapse: collapse; width: 100%; font-size: 0.95em; line-height: 1.6; background: var(--card-bg); }
+.paper-gridtable th, .paper-gridtable td {
+  border: 1px solid var(--card-border); padding: 6px 10px; text-align: left; vertical-align: top;
+  white-space: pre-wrap; overflow-wrap: anywhere; line-break: strict; font-weight: 400;
+}
+.paper-gridtable th { background: var(--surface-2); font-weight: 600; text-align: center; vertical-align: middle; white-space: normal; }
+.paper-gridtable.is-box table { background: var(--card-bg); }
+.paper-gridtable.is-box td { padding: 10px 14px; }
+.paper-stem--rich { display: flex; flex-direction: column; gap: 6px; }
+.paper-stem__text { margin: 0; }
+.paper-stem--rich .paper-gridtable { font-weight: 400; font-size: 16px; }
 .paper-evidence { margin: 0; padding-left: 20px; }
 .paper-evidence li { background: var(--acc-soft); margin-bottom: 4px; padding: 2px 6px; border-radius: 4px; }
 .paper-footnotes { margin: 0; padding: 14px 0 0; border-top: 1px dashed var(--card-border); list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--text-muted); }
@@ -463,7 +476,7 @@
 .exam-bar__scope { font-size: 14px; color: var(--text-muted); }
 .exam-bar__count { margin-left: auto; font-size: 14px; color: var(--text-muted); }
 .exam-bar__count strong { color: var(--text-main); font-variant-numeric: tabular-nums; }
-.exam-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.exam-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: normal; }
 
 .exam-modal { position: fixed; inset: 0; z-index: 50; display: flex; justify-content: center; align-items: flex-start; padding: 14vh 24px 24px; background: rgba(5, 7, 12, 0.62); overflow-y: auto; }
 .exam-confirm {

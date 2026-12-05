@@ -3,6 +3,7 @@ import type { PaperPassage, PassageTranslation } from "../../shared/api/paper";
 import { useUiLanguage } from "../../shared/i18n/UiLanguageContext";
 import { Icon } from "../../shared/ui/Icon";
 import { LookupLayer } from "../dictionary/LookupLayer";
+import { GridTableView } from "./GridTableView";
 import { splitLayout } from "./layoutLines";
 import { underlinePieces } from "./underline";
 
@@ -116,6 +117,8 @@ export function PassageView({
               {splitLayout(passage.layout_ja).map((run, ri) =>
                 run.kind === "grid" ? (
                   <pre key={ri} className="paper-layout__grid">{run.text}</pre>
+                ) : run.kind === "table" ? (
+                  <GridTableView key={ri} table={run.table} />
                 ) : (
                   <div key={ri} className={`paper-layout__lines${run.framed ? " is-framed" : ""}`}>
                     {run.lines.map((l, li) => (

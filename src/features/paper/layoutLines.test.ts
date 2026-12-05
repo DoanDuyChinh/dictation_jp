@@ -14,10 +14,10 @@ describe("splitLayout", () => {
     expect(run).toMatchObject({ kind: "lines", framed: false, lines: [{ text: "9月1日", end: true }, { text: "本文", end: false }] });
   });
 
-  it("keeps drawn tables and frames as they are, so they still line up", () => {
+  it("turns drawn tables into real tables and keeps frames as frames", () => {
     const runs = splitLayout("運賃\n+------+----+\n| 大人 | 3 |\n+------+----+\n・注意");
-    expect(runs.map((r) => r.kind)).toEqual(["lines", "grid", "lines"]);
-    expect(runs[1]).toEqual({ kind: "grid", text: "+------+----+\n| 大人 | 3 |\n+------+----+" });
+    expect(runs.map((r) => r.kind)).toEqual(["lines", "table", "lines"]);
+    expect(runs[1]).toMatchObject({ kind: "table", table: { cols: 2, rows: [[{ text: "大人" }, { text: "3" }]] } });
   });
 
   const mail = [
